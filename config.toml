@@ -1,0 +1,47 @@
+# Radar premium Flying Blue : Air France / KLM en premium, business et La Première,
+# toute l'Europe ⇄ le reste du monde, 12 mois, un e-mail seulement s'il y a une vraie pépite.
+
+[general]
+home = "LON"
+mile_value_eur = 0.011             # ce que te coûte un mile (1,1 c€)
+
+[radar]
+airlines = ["AF", "KL"]            # vols opérés/commercialisés Air France ou KLM uniquement
+cabins = ["business", "premium", "first"]
+days_ahead = 360
+min_days_ahead = 14
+min_km = 1500                      # long et moyen-courrier
+max_calls = 260                    # requêtes seats.aero Pro par jour (la clé en permet ~1000, partagées)
+max_pages = 25                     # pages de 1000 lignes par zone
+# Anomalie : plancher ≤ 65 % de la médiane annuelle de la ligne ET ≤ 85 % du prix normal pour la distance,
+# et jamais au-dessus de ces plafonds
+route_ratio = 0.65
+model_ratio = 0.85
+max_miles = { premium = 45000, business = 75000, first = 120000 }
+max_anomalies = 8
+max_promos = 4
+max_fresh = 5
+resend_days = 7                    # même ligne : pas de rappel avant 7 jours, sauf si encore moins cher
+cash_checks = 6                    # prix cash du même vol (Kiwi) pour les 6 premières anomalies
+
+[fx]
+USD = 0.91
+GBP = 1.17
+EUR = 1.0
+CHF = 1.06
+CAD = 0.66
+
+[metros]
+LON = ["LHR", "LGW", "LCY", "STN", "LTN", "SEN"]
+BOD = ["BOD"]
+PAR = ["CDG", "ORY"]
+ROM = ["FCO", "CIA"]
+MIL = ["MXP", "LIN", "BGY"]
+STO = ["ARN", "BMA"]
+NYC = ["JFK", "EWR", "LGA"]
+WAS = ["IAD", "DCA"]
+TYO = ["HND", "NRT"]
+SEL = ["ICN", "GMP"]
+SAO = ["GRU", "CGH"]
+BRU = ["BRU", "CRL"]
+

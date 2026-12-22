@@ -1,0 +1,70 @@
+name: Radar premium
+
+on:
+  schedule:
+    - cron: "23 3 * * *"     # un passage par jour ; le second rattrape les retards de GitHub
+    - cron: "23 11 * * *"
+  workflow_dispatch:
+    inputs:
+      probe:
+        description: "Tester l'accès « bulk » de seats.aero Pro (aucun e-mail)"
+        type: boolean
+        default: false
+      test_email:
+        description: "Renvoyer le dernier e-mail (tester l'envoi)"
+        type: boolean
+        default: false
+      dry_run:
+        description: "Scan sans e-mail (résultat dans le journal)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: radar
+  cancel-in-progress: false
+
+jobs:
+  radar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      SEATS_AERO_API_KEY: ${{ secrets.SEATS_AERO_API_KEY }}
+      SMTP_HOST: ${{ secrets.SMTP_HOST }}
+      SMTP_PORT: ${{ secrets.SMTP_PORT }}
+      SMTP_USER: ${{ secrets.SMTP_USER }}
+      SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+      SMTP_FROM: ${{ secrets.SMTP_FROM }}
+      ALERT_EMAIL_TO: ${{ secrets.ALERT_EMAIL_TO }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - run: pip install -r requirements.txt
+
+      - name: Tests
+        run: python -m unittest discover -s tests
+
+      - name: Radar
+        run: |
+          if [ "${{ inputs.probe }}" = "true" ]; then python -m radar --probe
+          elif [ "${{ inputs.test_email }}" = "true" ]; then python -m radar --test-email
+          elif [ "${{ inputs.dry_run }}" = "true" ]; then python -m radar --dry-run
+          elif [ "${{ github.event_name }}" = "schedule" ]; then python -m radar --once-a-day
+          else python -m radar; fi
+
+      - name: Save history
+        if: ${{ always() && !inputs.probe && !inputs.test_email && !inputs.dry_run }}
+        run: |
+          git config user.name "premium-radar-bot"
+          git config user.email "premium-radar-bot@users.noreply.github.com"
+          git add state/
+          git diff --cached --quiet && exit 0
+          git commit -m "radar $(date -u +%Y-%m-%dT%H:%MZ) [skip ci]"
+          for i in 1 2 3; do git pull --rebase -X theirs && git push && break; sleep 5; done
