@@ -80,12 +80,19 @@ def europe(code: str) -> bool:
     return bool(a) and a[3] in EUROPE
 
 
-def parse(cfg: Config, rows: list[dict], cabin: str, allowed: set[str], min_km: float) -> list[Row]:
+def parse(cfg: Config, rows: list[dict], cabin: str, allowed: set[str], min_km: float,
+          max_age_days: int = 10, now: dt.datetime | None = None) -> list[Row]:
     c = LETTER[cabin]
     out = []
     for r in rows:
         if not r.get(f"{c}Available"):
             continue
+        if now and r.get("UpdatedAt"):    # not seen by seats.aero for too long: maybe already gone
+            try:
+                if (now - dt.datetime.fromisoformat(str(r["UpdatedAt"])[:19])).days > max_age_days:
+                    continue
+            except ValueError:
+                pass
         rt = r.get("Route") or {}
         o, d = rt.get("OriginAirport") or r.get("OriginAirport"), rt.get("DestinationAirport") or r.get("DestinationAirport")
         if not o or not d or europe(o) == europe(d):

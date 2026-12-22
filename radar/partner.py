@@ -114,6 +114,9 @@ class PartnerSeats:
                     out.append(row)
             if not data.get("hasMore") or not rows:
                 break
+            if page == max_pages - 1:
+                log.warning("bulk %s %s->%s truncated after %d pages (last date %s)", cabin, origin_region,
+                            destination_region, max_pages, str(rows[-1].get("Date"))[:10])
             cursor = data.get("cursor", cursor)
             skip += len(rows)
         return out

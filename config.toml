@@ -11,6 +11,7 @@ cabins = ["business", "premium", "first"]
 days_ahead = 360
 min_days_ahead = 14
 min_km = 1500                      # long et moyen-courrier
+max_age_days = 10                  # ignore les places que seats.aero n'a pas revues depuis 10 jours
 max_calls = 260                    # requêtes seats.aero Pro par jour (la clé en permet ~1000, partagées)
 max_pages = 25                     # pages de 1000 lignes par zone
 # Anomalie : plancher ≤ 65 % de la médiane annuelle de la ligne ET ≤ 85 % du prix normal pour la distance,

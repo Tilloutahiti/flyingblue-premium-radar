@@ -31,8 +31,11 @@ def fetch(cfg: Config, today: dt.date) -> list[analysis.Row]:
                 if raw is None:
                     log.warning("bulk %s %s -> %s refused or budget reached", cabin, o, d)
                     continue
-                got = analysis.parse(cfg, raw, cabin, allowed, float(rc.get("min_km", 1500)))
-                log.info("bulk %-8s %-13s -> %-13s %5d rows, %5d Air France / KLM", cabin, o, d, len(raw), len(got))
+                got = analysis.parse(cfg, raw, cabin, allowed, float(rc.get("min_km", 1500)),
+                                     int(rc.get("max_age_days", 10)), dt.datetime.utcnow())
+                last = max((str(r.get("Date"))[:10] for r in raw), default="-")
+                log.info("bulk %-8s %-13s -> %-13s %3d calls so far, %5d rows up to %s, %5d Air France / KLM",
+                         cabin, o, d, ps.calls, len(raw), last, len(got))
                 rows += got
     log.info("seats.aero Pro: %d calls, %d usable rows", ps.calls, len(rows))
     return rows
