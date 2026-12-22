@@ -46,7 +46,11 @@ def facts(cfg: Config, f: Find, mile_cents: float) -> list[str]:
     else:
         lines.append(f"d'habitude ~{n(round(f.median / 500) * 500)} sur cette ligne")
     seats = f" · jusqu'à {f.seats} places" if f.seats else ""
-    lines.append(f"{names.date_list(f.dates, 8)}{seats}")
+    lines.append(("Aller : " if f.back else "") + f"{names.date_list(f.dates, 8)}{seats}")
+    if f.back:
+        b = f.back
+        lines.append(f"Retour : {names.date_list(b.dates, 8)}" +
+                     (f" · {n(b.miles)} miles + {n(b.taxes)} €" if (b.miles, b.taxes) != (f.miles, f.taxes) else ""))
     if f.others:
         lines.append("Aussi depuis " + ", ".join(f"{cfg.city_name(c)} ({n(m)} + {n(t)} €)" for c, m, t in f.others))
     if f.cash:
@@ -75,8 +79,8 @@ def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cen
         text += [title.upper(), ""]
         for f in items:
             airline = names.airlines(f.airlines) + (" · direct" if f.direct else "")
-            head = f"{way(cfg, f)} · {CABIN.get(f.cabin, f.cabin)}"
-            price = f"{n(f.miles)} miles + {n(f.taxes)} €"
+            head = f"{way(cfg, f).replace(' → ', ' ⇄ ') if f.back else way(cfg, f)} · {CABIN.get(f.cabin, f.cabin)}"
+            price = f"{n(f.miles)} miles + {n(f.taxes)} €" + (" l'aller" if f.back else "")
             link = search_url(f.o_ap, f.d_ap, f.best_date or f.dates[0], f.cabin)
             rows = "".join(f'<div style="font-family:{SANS};font-size:13px;color:{MUTED};line-height:1.5;margin-top:3px">'
                            f'{_e(x)}</div>' for x in facts(cfg, f, mile_cents))

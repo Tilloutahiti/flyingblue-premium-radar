@@ -68,6 +68,18 @@ class RadarTest(unittest.TestCase):
         res = analysis.analyse(cfg, analysis.parse(cfg, raw, "business", {"AF", "KL"}, 1500), self.store, TODAY)
         self.assertTrue(any(f.far == "SIN" and f.miles == 40000 for f in res["fresh"] + res["anomaly"]))
 
+    def test_both_directions_become_one(self):
+        cfg, raw = dataset()
+        for i in (130, 160):
+            raw.append(row("NRT", "CDG", TODAY + dt.timedelta(days=i), 36000))
+        res = analysis.analyse(cfg, analysis.parse(cfg, raw, "business", {"AF", "KL"}, 1500), self.store, TODAY)
+        tyo = [f for f in res["anomaly"] if f.far == "TYO"]
+        self.assertEqual(len(tyo), 1)
+        self.assertIsNotNone(tyo[0].back)
+        _, text = emailer.render(cfg, res, dt.datetime(2027, 1, 10, 6), 1.1)
+        self.assertIn("Paris ⇄ Tokyo · Business", text)
+        self.assertIn("Retour : ", text)
+
     def test_email(self):
         cfg, raw = dataset()
         res = analysis.analyse(cfg, analysis.parse(cfg, raw, "business", {"AF", "KL"}, 1500), self.store, TODAY)

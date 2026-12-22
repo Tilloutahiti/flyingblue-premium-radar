@@ -46,11 +46,16 @@ def pick(cfg: Config, store: Store, finds: dict, now: dt.datetime) -> dict:
     limits = {"anomaly": int(rc.get("max_anomalies", 8)), "promo": int(rc.get("max_promos", 4)),
               "fresh": int(rc.get("max_fresh", 5))}
     out = {}
+    per_zone = int(rc.get("max_per_zone", 3))
     for kind, items in finds.items():
-        keep = []
+        keep, zones = [], {}
         for f in items:
             if len(keep) >= limits[kind]:
                 break
+            z = (f.cabin, f.region)
+            if zones.get(z, 0) >= per_zone:
+                continue                  # variety: not five US business fares in a row
+            zones[z] = zones.get(z, 0) + 1
             key = f"{f.cabin}|{f.euro}|{f.far}|{int(f.out)}"      # same line: no repeat for a week unless cheaper
             if store.should_alert(key, f.miles, 8, int(rc.get("resend_days", 7)), now):
                 keep.append(f)
@@ -124,6 +129,8 @@ def main(argv=None) -> int:
             for fs in chosen.values():
                 for f in fs:
                     store.mark_alerted(f"{f.cabin}|{f.euro}|{f.far}|{int(f.out)}", f.miles, now)
+                    if f.back:
+                        store.mark_alerted(f"{f.cabin}|{f.euro}|{f.far}|{int(not f.out)}", f.back.miles, now)
             if weekly:
                 week = []
     if not a.dry_run:

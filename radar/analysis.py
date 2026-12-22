@@ -40,6 +40,7 @@ class Row:
     airlines: list[str]
     direct: bool
     km: float
+    region: str = ""             # region of the non-European end
 
     @property
     def cost(self) -> float:      # miles at 1.1 c€ + taxes
@@ -69,6 +70,8 @@ class Find:
     best_date: dt.date | None = None
     o_ap: str = ""                # airports of the cheapest flight (for links and cash)
     d_ap: str = ""
+    region: str = ""
+    back: "Find | None" = None    # the other direction of the same line, when it is cheap too
 
     @property
     def key(self) -> str:
@@ -110,8 +113,9 @@ def parse(cfg: Config, rows: list[dict], cabin: str, allowed: set[str], min_km: 
             continue
         tx = r.get(f"{c}TotalTaxes")
         taxes = cfg.to_eur(tx / 100, r.get("TaxesCurrency") or "USD") if isinstance(tx, (int, float)) else 0.0
+        region = rt.get("DestinationRegion") if europe(o) else rt.get("OriginRegion")
         out.append(Row(cabin, o, d, cfg.city_of(o), cfg.city_of(d), date, miles, round(taxes), r.get(f"{c}RemainingSeats"),
-                       airlines, bool(r.get(f"{c}Direct")), km))
+                       airlines, bool(r.get(f"{c}Direct")), km, region or ""))
     return out
 
 
@@ -166,7 +170,7 @@ def analyse(cfg: Config, rows: list[Row], store, today: dt.date) -> dict[str, li
         return Find(kind, cabin, euro, far, out, best.miles, best.taxes, sorted(r.date for r in picked),
                     max((r.seats or 0 for r in picked), default=0) or None, best.airlines, best.direct, best.km,
                     median, model, len(days), len(picked), best_date=best.date,
-                    o_ap=best.o, d_ap=best.d)
+                    o_ap=best.o, d_ap=best.d, region=best.region)
 
     # 1. anomalies
     anomalies = []
@@ -232,7 +236,22 @@ def analyse(cfg: Config, rows: list[Row], store, today: dt.date) -> dict[str, li
             out.append(best)
         return out
 
-    anomalies = sorted(collapse(anomalies), key=lambda f: f.miles / min(f.median, f.model))
+    def pair(finds):
+        """Outbound and return of the same line become one find (the cheapest direction leads)."""
+        by = {(f.cabin, f.euro, f.far, f.out): f for f in finds}
+        out, used = [], set()
+        for f in sorted(finds, key=lambda f: f.miles / max(f.median, 1)):
+            if id(f) in used:
+                continue
+            other = by.get((f.cabin, f.euro, f.far, not f.out))
+            if other is not None and id(other) not in used:
+                f.back = other
+                used.add(id(other))
+            used.add(id(f))
+            out.append(f)
+        return out
+
+    anomalies = sorted(pair(collapse(anomalies)), key=lambda f: f.miles / min(f.median, f.model))
     fresh = sorted(collapse(fresh), key=lambda f: f.miles / f.median)
     promos = sorted(collapse(promos), key=lambda f: f.miles / f.median)
     log.info("radar: %d anomalies, %d fresh, %d promos", len(anomalies), len(fresh), len(promos))

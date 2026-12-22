@@ -7,13 +7,13 @@ mile_value_eur = 0.011             # ce que te coûte un mile (1,1 c€)
 
 [radar]
 airlines = ["AF", "KL"]            # vols opérés/commercialisés Air France ou KLM uniquement
-cabins = ["business", "premium", "first"]
+cabins = ["business", "premium"]     # La Première : quasi jamais en Prime chez Flying Blue (ajoute "first" si besoin)
 days_ahead = 360
 min_days_ahead = 14
 min_km = 1500                      # long et moyen-courrier
 max_age_days = 10                  # ignore les places que seats.aero n'a pas revues depuis 10 jours
 max_calls = 260                    # requêtes seats.aero Pro par jour (la clé en permet ~1000, partagées)
-max_pages = 25                     # pages de 1000 lignes par zone
+max_pages = 45                     # pages de 1000 lignes par zone (assez pour 12 mois)
 # Anomalie : plancher ≤ 65 % de la médiane annuelle de la ligne ET ≤ 85 % du prix normal pour la distance,
 # et jamais au-dessus de ces plafonds
 route_ratio = 0.65
@@ -22,6 +22,7 @@ max_miles = { premium = 45000, business = 75000, first = 120000 }
 max_anomalies = 8
 max_promos = 4
 max_fresh = 5
+max_per_zone = 3                   # variété : 3 deals max par zone du monde et par cabine
 resend_days = 7                    # même ligne : pas de rappel avant 7 jours, sauf si encore moins cher
 cash_checks = 6                    # prix cash du même vol (Kiwi) pour les 6 premières anomalies
 
