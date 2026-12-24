@@ -62,6 +62,7 @@ def facts(cfg: Config, f: Find, mile_cents: float) -> list[str]:
 
 def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cents: float,
            weekly: list[dict] | None = None) -> tuple[str, str]:
+    cabins = cfg.raw.get("radar", {}).get("cabins", ["business", "premium"])
     today = f"{DAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]}"
     total = {k: len(v) for k, v in finds.items()}
     words = {"anomaly": ("anomalie", "anomalies"), "promo": ("promo probable", "promos probables"),
@@ -112,7 +113,7 @@ def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cen
             f'Radar premium Flying Blue · {_e(today)}</td></tr>'
             f'<tr><td style="font-family:{SERIF};font-size:24px;color:{INK};padding-top:6px">{_e(summary)}</td></tr>'
             f'<tr><td style="font-family:{SANS};font-size:12px;color:{MUTED};padding-top:6px">Air France · KLM, '
-            f'premium, business et La Première, toute l\'Europe ⇄ le monde, 12 mois. Ton mile te coûte '
+            f'{" et ".join(CABIN[c].lower() if c != "first" else "La Première" for c in cabins)}, toute l\'Europe ⇄ le monde, 12 mois. Ton mile te coûte '
             f'{str(mile_cents).replace(".", ",")} c€.</td></tr>'
             + "".join(blocks) +
             f'<tr><td style="padding-top:24px;font-family:{SANS};font-size:11px;color:{MUTED}">Données seats.aero Pro du '
