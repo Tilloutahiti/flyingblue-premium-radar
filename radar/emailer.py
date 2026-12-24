@@ -6,6 +6,7 @@ import html
 import logging
 import os
 import smtplib
+from urllib.parse import quote
 from email.mime.multipart import MIMEMultipart
 from email.mime.text import MIMEText
 
@@ -27,6 +28,14 @@ MONTHS = ["janv.", "févr.", "mars", "avr.", "mai", "juin", "juil.", "août", "s
 DAYS = ["lun.", "mar.", "mer.", "jeu.", "ven.", "sam.", "dim."]
 
 
+def afkl_miles(o: str, d: str, day: dt.date, cabin: str) -> str:
+    """Air France "Réserver avec des Miles" search, airports, date and cabin filled in (log in first)."""
+    cab = {"premium": "PREMIUM", "business": "BUSINESS", "first": "FIRST"}.get(cabin, "BUSINESS")
+    conn = quote(f"{o}:A-{day:%Y%m%d}>{d}:A", safe=":")
+    return (f"https://wwws.airfrance.fr/search/offers?pax=1:0:0:0:0:0:0:0&cabinClass={cab}&activeConnection=0"
+            f"&connections={conn}&bookingFlow=REWARD")
+
+
 def _e(x: str) -> str:
     return html.escape(str(x), quote=False)
 
@@ -39,12 +48,6 @@ def way(cfg: Config, f: Find) -> str:
 def facts(cfg: Config, f: Find, mile_cents: float) -> list[str]:
     """The few lines under the title (shared by the HTML and the text version)."""
     lines = []
-    if f.kind == "anomaly":
-        lines.append(f"d'habitude ~{n(round(f.median / 500) * 500)} sur cette ligne · ~{n(round(f.model / 500) * 500)} "
-                     f"pour {n(round(f.km / 100) * 100)} km" + (f" · {f.n_floor} j sur {f.n_days} à ce prix"
-                                                                 if f.n_days >= 15 else ""))
-    else:
-        lines.append(f"d'habitude ~{n(round(f.median / 500) * 500)} sur cette ligne")
     seats = f" · jusqu'à {f.seats} places" if f.seats else ""
     lines.append(("Aller : " if f.back else "") + f"{names.date_list(f.dates, 8)}{seats}")
     if f.back:
@@ -52,7 +55,8 @@ def facts(cfg: Config, f: Find, mile_cents: float) -> list[str]:
         lines.append(f"Retour : {names.date_list(b.dates, 8)}" +
                      (f" · {n(b.miles)} miles + {n(b.taxes)} €" if (b.miles, b.taxes) != (f.miles, f.taxes) else ""))
     if f.others:
-        lines.append("Aussi depuis " + ", ".join(f"{cfg.city_name(c)} ({n(m)} + {n(t)} €)" for c, m, t in f.others))
+        # the other European cities at the same price: departures if the trip leaves Europe, arrivals if not
+        lines.append(("Aussi depuis " if f.out else "Aussi vers ") + ", ".join(f"{cfg.city_name(c)} ({n(m)} + {n(t)} €)" for c, m, t in f.others))
     if f.cash:
         v = 100 * (f.cash - f.taxes) / f.miles
         lines.append(f"En cash ce jour-là ~{n(f.cash)} € → 1 mile = {v:.1f} c€ ({v / mile_cents:.1f}× ton coût)"
@@ -62,7 +66,6 @@ def facts(cfg: Config, f: Find, mile_cents: float) -> list[str]:
 
 def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cents: float,
            weekly: list[dict] | None = None) -> tuple[str, str]:
-    cabins = cfg.raw.get("radar", {}).get("cabins", ["business", "premium"])
     today = f"{DAYS[now.weekday()]} {now.day} {MONTHS[now.month - 1]}"
     total = {k: len(v) for k, v in finds.items()}
     words = {"anomaly": ("anomalie", "anomalies"), "promo": ("promo probable", "promos probables"),
@@ -74,15 +77,16 @@ def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cen
         items = finds.get(kind) or []
         if not items:
             continue
-        blocks.append(f'<tr><td style="padding:28px 0 4px;font-family:{SANS};font-size:11px;letter-spacing:.14em;'
-                      f'text-transform:uppercase;color:{ACCENT};font-weight:700">{_e(title)}</td></tr>'
-                      f'<tr><td style="padding:0 0 10px;font-family:{SANS};font-size:12px;color:{MUTED}">{_e(sub)}</td></tr>')
+        blocks.append(f'<tr><td style="padding:28px 0 10px;font-family:{SANS};font-size:11px;letter-spacing:.14em;'
+                      f'text-transform:uppercase;color:{ACCENT};font-weight:700">{_e(title)}</td></tr>')
         text += [title.upper(), ""]
         for f in items:
             airline = names.airlines(f.airlines) + (" · direct" if f.direct else "")
             head = f"{way(cfg, f).replace(' → ', ' ⇄ ') if f.back else way(cfg, f)} · {CABIN.get(f.cabin, f.cabin)}"
             price = f"{n(f.miles)} miles + {n(f.taxes)} €" + (" l'aller" if f.back else "")
-            link = search_url(f.o_ap, f.d_ap, f.best_date or f.dates[0], f.cabin)
+            day = f.best_date or f.dates[0]
+            link = search_url(f.o_ap, f.d_ap, day, f.cabin)
+            book = afkl_miles(f.o_ap, f.d_ap, day, f.cabin)
             rows = "".join(f'<div style="font-family:{SANS};font-size:13px;color:{MUTED};line-height:1.5;margin-top:3px">'
                            f'{_e(x)}</div>' for x in facts(cfg, f, mile_cents))
             blocks.append(
@@ -93,9 +97,9 @@ def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cen
                 f'margin-top:8px">{_e(price)}</div>{rows}'
                 f'<div style="margin-top:8px;font-family:{SANS};font-size:12px">'
                 f'<a href="{html.escape(link)}" style="color:{ACCENT}">Voir sur seats.aero</a> · '
-                f'<a href="https://wwws.airfrance.fr/" style="color:{ACCENT}">Réserver sur airfrance.fr</a></div>'
+                f'<a href="{html.escape(book)}" style="color:{ACCENT}">Réserver en miles sur airfrance.fr</a></div>'
                 f'</td></tr>')
-            text += [head, airline, price, *facts(cfg, f, mile_cents), link, ""]
+            text += [head, airline, price, *facts(cfg, f, mile_cents), f"seats.aero : {link}", f"airfrance.fr : {book}", ""]
     if weekly:
         blocks.append(f'<tr><td style="padding:28px 0 8px;font-family:{SANS};font-size:11px;letter-spacing:.14em;'
                       f'text-transform:uppercase;color:{ACCENT};font-weight:700">Le meilleur de la semaine</td></tr>')
@@ -112,9 +116,6 @@ def render(cfg: Config, finds: dict[str, list[Find]], now: dt.datetime, mile_cen
             f'<tr><td style="font-family:{SANS};font-size:11px;letter-spacing:.14em;text-transform:uppercase;color:{MUTED}">'
             f'Radar premium Flying Blue · {_e(today)}</td></tr>'
             f'<tr><td style="font-family:{SERIF};font-size:24px;color:{INK};padding-top:6px">{_e(summary)}</td></tr>'
-            f'<tr><td style="font-family:{SANS};font-size:12px;color:{MUTED};padding-top:6px">Air France · KLM, '
-            f'{" et ".join(CABIN[c].lower() if c != "first" else "La Première" for c in cabins)}, toute l\'Europe ⇄ le monde, 12 mois. Ton mile te coûte '
-            f'{str(mile_cents).replace(".", ",")} c€.</td></tr>'
             + "".join(blocks) +
             f'<tr><td style="padding-top:24px;font-family:{SANS};font-size:11px;color:{MUTED}">Données seats.aero Pro du '
             f'{now:%d/%m %H:%M} UTC. Prix à confirmer sur airfrance.fr au moment de réserver.'

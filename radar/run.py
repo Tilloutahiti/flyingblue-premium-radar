@@ -23,6 +23,7 @@ def fetch(cfg: Config, today: dt.date) -> list[analysis.Row]:
     ps = partner.PartnerSeats(cfg, max_calls=int(rc.get("max_calls", 260)))
     start, end = today + dt.timedelta(days=1), today + dt.timedelta(days=int(rc.get("days_ahead", 360)))
     allowed = set(rc.get("airlines", ["AF", "KL"]))
+    first_allowed = set(rc.get("first_airlines", ["AF", "KL"]))      # La Première: all of SkyTeam
     rows: list[analysis.Row] = []
     for cabin in rc.get("cabins", ["business", "premium", "first"]):
         for region in OTHER_REGIONS:
@@ -31,7 +32,7 @@ def fetch(cfg: Config, today: dt.date) -> list[analysis.Row]:
                 if raw is None:
                     log.warning("bulk %s %s -> %s refused or budget reached", cabin, o, d)
                     continue
-                got = analysis.parse(cfg, raw, cabin, allowed, float(rc.get("min_km", 1500)),
+                got = analysis.parse(cfg, raw, cabin, first_allowed if cabin == "first" else allowed, float(rc.get("min_km", 1500)),
                                      int(rc.get("max_age_days", 10)), dt.datetime.utcnow())
                 last = max((str(r.get("Date"))[:10] for r in raw), default="-")
                 log.info("bulk %-8s %-13s -> %-13s %3d calls so far, %5d rows up to %s, %5d Air France / KLM",

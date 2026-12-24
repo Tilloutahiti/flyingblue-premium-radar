@@ -7,7 +7,8 @@ mile_value_eur = 0.011             # ce que te coûte un mile (1,1 c€)
 
 [radar]
 airlines = ["AF", "KL"]            # vols opérés/commercialisés Air France ou KLM uniquement
-cabins = ["business", "premium"]     # La Première : quasi jamais en Prime chez Flying Blue (ajoute "first" si besoin)
+cabins = ["business", "premium", "first"]
+first_airlines = ["AF", "KL", "DL", "KE", "SV", "VN", "ME", "AM", "VS", "CI", "MU", "GA", "KQ", "UX", "AR", "RO", "SK"]   # La Première / First : toute l'alliance SkyTeam
 days_ahead = 360
 min_days_ahead = 14
 min_km = 1500                      # long et moyen-courrier

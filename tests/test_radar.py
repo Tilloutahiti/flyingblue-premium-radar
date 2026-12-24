@@ -91,6 +91,11 @@ class RadarTest(unittest.TestCase):
         self.assertIn("1 anomalie\n", text)
         self.assertIn("1 mile = 5,8 c€", text)
         self.assertIn("seats.aero/search?", html)
+        self.assertIn("connections=CDG:A-20270510%3ENRT:A&amp;bookingFlow=REWARD", html)
+        self.assertNotIn("d'habitude", text)
+        f = res["anomaly"][0]
+        f.out, f.others = False, [("AMS", 36000, 300)]
+        self.assertIn("Aussi vers Amsterdam", "\n".join(emailer.facts(cfg, f, 1.1)))
 
 
 if __name__ == "__main__":

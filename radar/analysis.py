@@ -175,11 +175,15 @@ def analyse(cfg: Config, rows: list[Row], store, today: dt.date) -> dict[str, li
     # 1. anomalies
     anomalies = []
     for key, days in lines.items():
-        if len(days) < 8 or not models.get(key[0]):
+        first = key[0] == "first"            # few first-class seats: judged on the line itself only
+        if len(days) < (4 if first else 8) or (not first and not models.get(key[0])):
             continue
-        a, b = models[key[0]]
         km = next(iter(days.values())).km
-        model = a * km ** b
+        if models.get(key[0]):
+            a, b = models[key[0]]
+            model = a * km ** b
+        else:
+            model = float("inf")
         median = statistics.median(r.miles for r in days.values())
         floor = min(r.miles for r in days.values())
         if floor > caps.get(key[0], 75000) or floor > route_ratio * median or floor > model_ratio * model:
@@ -244,14 +248,20 @@ def analyse(cfg: Config, rows: list[Row], store, today: dt.date) -> dict[str, li
             if id(f) in used:
                 continue
             other = by.get((f.cabin, f.euro, f.far, not f.out))
-            if other is not None and id(other) not in used:
-                f.back = other
-                used.add(id(other))
             used.add(id(f))
-            out.append(f)
+            if other is not None and id(other) not in used:
+                used.add(id(other))
+                lead, ret = (f, other) if f.out else (other, f)    # always told as Europe -> far, then the way back
+                lead.back = ret
+                out.append(lead)
+            else:
+                out.append(f)
         return out
 
     anomalies = sorted(pair(collapse(anomalies)), key=lambda f: f.miles / min(f.median, f.model))
+    for f in anomalies:
+        if not math.isfinite(f.model):
+            f.model = f.median
     fresh = sorted(collapse(fresh), key=lambda f: f.miles / f.median)
     promos = sorted(collapse(promos), key=lambda f: f.miles / f.median)
     log.info("radar: %d anomalies, %d fresh, %d promos", len(anomalies), len(fresh), len(promos))
